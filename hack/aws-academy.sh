@@ -424,7 +424,7 @@ if [[ "${role}" == "student" ]]; then
 
 
 
-    authenticityToken=$(extractHiddenInputValue "${response}" 'authenticity_token')
+    authenticityToken=$(extractCSRFToken "${CURL_COOKIE_STORE_PATH}")
     if [[ -z "${authenticityToken}" ]]; then
         echo " [ERROR] authenticityToken variable is empty" >&2
         exit 1
@@ -632,6 +632,34 @@ response=$( \
 )
 returnCode=$?
 (${VERBOSE_ENABLED} && echo "${response}" > "${SELF_DIR}/09_VocareumLaunchFormSubmit.log.html")
+
+
+
+# ASSERT: one single line containing 'door_return.php'
+readonly line="$(echo "${response}" | grep 'door_return.php')"
+returnCode=$?
+if [[ "${returnCode}" != "0" ]]; then
+    echo " [ERROR] Assertion not correct anymore" >&2
+    exit 1
+fi
+
+readonly identityAssertion=$(echo "${response}" \
+| xmllint \
+    --xpath "string(//form[@id='voc-id-return']/input[@type='hidden' and @name='identity_assertion']/@value)" \
+    --html \
+- 2>/dev/null)
+
+(${DEBUG_ENABLED} && echo " [DEBUG] Submitting Vocareum Launch form")
+response=$( \
+    curl \
+        "${CURL_OPTIONS[@]}" \
+        \
+        --data-urlencode "identity_assertion=${identityAssertion}" \
+        \
+        "https://labs.vocareum.com/lti/door_return.php" \
+)
+returnCode=$?
+(${VERBOSE_ENABLED} && echo "${response}" > "${SELF_DIR}/10_VocareumDoorReturnFormSubmit.log.html")
 
 
 
